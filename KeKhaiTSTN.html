@@ -412,7 +412,7 @@ tr.tot td{background:#F3F8F5}
 
 const APP = {
   name: 'Kê khai TSTN',
-  version: '1.4.1',
+  version: '1.4.2',
   build: '2026-12-03',
   author: 'Lê Quang Trọng',
   place: 'đảo Phú Quý',
@@ -576,7 +576,7 @@ function emptySpouse() {
 }
 function emptyChild() { return { id: uid(), hoTen: '', ngaySinh: '', noiThuongTru: '', noiOHienNay: '', soDinhDanh: '', ngayCap: '', noiCap: '' }; }
 function emptyIncomeCalc() {
-  return { heSoLuong: '', heSoPCCV: '', heSoTNVK: '', pctTNVK: '', pctUuDai: '', pctThamNien: '', pctThuHut: '', heSoKhuVuc: '', heSoKhac: '', khoanThangKhac: '', thuong: '', baoHiem: false, ghiChu: '' };
+  return { heSoLuong: '', heSoPCCV: '', heSoTNVK: '', pctTNVK: '', pctUuDai: '', pctThamNien: '', pctThuHut: '', pctDacBiet: '', heSoKhuVuc: '', heSoKhac: '', khoanThangKhac: '', thuong: '', baoHiem: false, ghiChu: '' };
 }
 
 function newDecl(opts = {}) {
@@ -659,7 +659,7 @@ function monthsBetween(tu, den) {
 }
 // Trợ lý tính thu nhập từ lương theo hệ số (khu vực công):
 //  - Lương ngạch bậc + PC chức vụ + PC thâm niên vượt khung (TNVK = % × hệ số lương) là "phần lương gốc";
-//  - PC ưu đãi nghề, PC thâm niên nghề, PC thu hút tính bằng % trên phần lương gốc;
+//  - PC ưu đãi nghề, PC thâm niên nghề, PC thu hút, PC đặc biệt (TT 09/2005/TT-BNV) tính bằng % trên phần lương gốc;
 //  - PC khu vực, PC trách nhiệm/kiêm nhiệm... là hệ số nhân thẳng lương cơ sở;
 //  - Tuỳ chọn trừ 10,5% BHXH, BHYT, BHTN trên tiền lương đóng bảo hiểm (lương gốc + PC thâm niên nghề).
 function tnvkHeSo(c) {
@@ -671,7 +671,7 @@ function calcSalary(c, tu, den, lcsTable) {
   lcsTable = lcsTable || LUONG_CO_SO_MAC_DINH;
   const tnvk = tnvkHeSo(c);
   const goc = num(c.heSoLuong) + num(c.heSoPCCV) + tnvk;
-  const pct = (num(c.pctUuDai) + num(c.pctThamNien) + num(c.pctThuHut)) / 100;
+  const pct = (num(c.pctUuDai) + num(c.pctThamNien) + num(c.pctThuHut) + num(c.pctDacBiet)) / 100;
   const hs = goc * (1 + pct) + num(c.heSoKhuVuc) + num(c.heSoKhac);
   const hsBH = goc * (1 + num(c.pctThamNien) / 100);
   const rows = []; let total = 0;
@@ -2383,7 +2383,8 @@ function calcBlock(pfx, c, per) {
     <div class="cg"><div class="cg-h">Phụ cấp tính bằng % trên (hệ số lương + PC chức vụ + PC vượt khung)</div><div class="grid g3">
       ${fld(pfx + '.pctUuDai', '% phụ cấp ưu đãi nghề', c.pctUuDai, { t: 'num', ph: 'VD: 30, 35, 50, 70' })}
       ${fld(pfx + '.pctThamNien', '% phụ cấp thâm niên nghề', c.pctThamNien, { t: 'num', ph: 'VD: 15' })}
-      ${fld(pfx + '.pctThuHut', '% phụ cấp thu hút', c.pctThuHut, { t: 'num', ph: 'VD: 70', hint: 'Vùng kinh tế – xã hội đặc biệt khó khăn, hải đảo (nếu có)' })}
+      ${fld(pfx + '.pctThuHut', '% phụ cấp thu hút', c.pctThuHut, { t: 'num', ph: 'VD: 70', hint: 'Vùng kinh tế – xã hội đặc biệt khó khăn (nếu có)' })}
+      ${fld(pfx + '.pctDacBiet', '% phụ cấp đặc biệt', c.pctDacBiet, { t: 'num', ph: 'VD: 30, 50, 100', hint: 'Đảo xa, biên giới có điều kiện đặc biệt khó khăn (nếu có)' })}
     </div></div>
     <div class="cg"><div class="cg-h">Phụ cấp nhân thẳng với lương cơ sở và các khoản khác</div><div class="grid g3">
       ${fld(pfx + '.heSoKhuVuc', 'Hệ số phụ cấp khu vực', c.heSoKhuVuc, { t: 'num', ph: 'VD: 0,5' })}
