@@ -378,6 +378,23 @@ textarea.bad{border-color:#D9534F;box-shadow:0 0 0 3px rgba(217,83,79,.15)}
 .codebox textarea{border:0;border-radius:0;font:12px/1.5 ui-monospace,Consolas,monospace;background:#0E1730;color:#D7DEEC;width:100%;resize:vertical}
 .online{border-left:5px solid #1e7d4f}
 .nopf [hidden]{display:none!important}
+/* ---- thu nhập: chọn cách nhập */
+.incsw{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.incsw label{position:relative;display:flex;flex-direction:column;gap:4px;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px 12px 42px;cursor:pointer;background:#fff}
+.incsw label:hover{border-color:var(--ink-3,#7a869a)}
+.incsw label.on{border-color:var(--seal);background:#FDF6F5;box-shadow:0 0 0 3px var(--seal-soft)}
+.incsw input{position:absolute;left:14px;top:15px;width:18px;height:18px;accent-color:var(--seal)}
+.incsw b{display:flex;align-items:center;gap:7px;color:var(--ink);font-size:14.5px}
+.incsw span{font-size:12.8px;color:var(--mute);line-height:1.45}
+@media (max-width:760px){.incsw{grid-template-columns:1fr}}
+.calcg{display:flex;flex-direction:column;gap:10px}
+.cg{border:1px solid var(--line-2);border-radius:10px;padding:10px 12px;background:#FAFBFC}
+.cg-h{font-size:12.8px;font-weight:600;color:var(--ink-2,#334);margin-bottom:6px}
+tr.tot td{background:#F3F8F5}
+.incres{display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding:12px 14px;border-radius:10px;background:#EEF7F1;border:1px solid #CFE6D7}
+.incres svg.i{color:#1e7d4f;flex:none;margin-top:2px}
+.incres b{font-size:16px;color:#14583a}
+.incres small{display:block;color:var(--mute);font-size:12.3px;margin-top:2px}
 
 </style>
 </head>
@@ -397,7 +414,7 @@ textarea.bad{border-color:#D9534F;box-shadow:0 0 0 3px rgba(217,83,79,.15)}
 
 const APP = {
   name: 'Kê khai TSTN',
-  version: '1.4.0',
+  version: '1.4.1',
   build: '2026-12-03',
   author: 'Lê Quang Trọng',
   place: 'đảo Phú Quý',
@@ -561,7 +578,7 @@ function emptySpouse() {
 }
 function emptyChild() { return { id: uid(), hoTen: '', ngaySinh: '', noiThuongTru: '', noiOHienNay: '', soDinhDanh: '', ngayCap: '', noiCap: '' }; }
 function emptyIncomeCalc() {
-  return { heSoLuong: '', heSoPCCV: '', heSoTNVK: '', pctUuDai: '', pctThamNien: '', heSoKhuVuc: '', heSoKhac: '', khoanThangKhac: '', thuong: '', ghiChu: '' };
+  return { heSoLuong: '', heSoPCCV: '', heSoTNVK: '', pctTNVK: '', pctUuDai: '', pctThamNien: '', pctThuHut: '', heSoKhuVuc: '', heSoKhac: '', khoanThangKhac: '', thuong: '', baoHiem: false, ghiChu: '' };
 }
 
 function newDecl(opts = {}) {
@@ -642,24 +659,38 @@ function monthsBetween(tu, den) {
   }
   return m;
 }
+// Trợ lý tính thu nhập từ lương theo hệ số (khu vực công):
+//  - Lương ngạch bậc + PC chức vụ + PC thâm niên vượt khung (TNVK = % × hệ số lương) là "phần lương gốc";
+//  - PC ưu đãi nghề, PC thâm niên nghề, PC thu hút tính bằng % trên phần lương gốc;
+//  - PC khu vực, PC trách nhiệm/kiêm nhiệm... là hệ số nhân thẳng lương cơ sở;
+//  - Tuỳ chọn trừ 10,5% BHXH, BHYT, BHTN trên tiền lương đóng bảo hiểm (lương gốc + PC thâm niên nghề).
+function tnvkHeSo(c) {
+  const hsl = num(c.heSoLuong);
+  if (String(c.pctTNVK || '').trim() !== '') return hsl * num(c.pctTNVK) / 100;
+  const v = num(c.heSoTNVK); return v > 1 ? hsl * v / 100 : v; // dữ liệu cũ: nhập 5 nghĩa là 5%
+}
 function calcSalary(c, tu, den, lcsTable) {
   lcsTable = lcsTable || LUONG_CO_SO_MAC_DINH;
-  const base = num(c.heSoLuong) + num(c.heSoPCCV) + num(c.heSoTNVK);
-  const pct = (num(c.pctUuDai) + num(c.pctThamNien)) / 100;
-  const hs = base * (1 + pct) + num(c.heSoKhuVuc) + num(c.heSoKhac);
+  const tnvk = tnvkHeSo(c);
+  const goc = num(c.heSoLuong) + num(c.heSoPCCV) + tnvk;
+  const pct = (num(c.pctUuDai) + num(c.pctThamNien) + num(c.pctThuHut)) / 100;
+  const hs = goc * (1 + pct) + num(c.heSoKhuVuc) + num(c.heSoKhac);
+  const hsBH = goc * (1 + num(c.pctThamNien) / 100);
   const rows = []; let total = 0;
-  if (!tu || !den || hs <= 0) return { rows, total: num(c.thuong), hs };
+  if (!tu || !den || hs <= 0) return { rows, total: num(c.thuong), hs, hsBH, tnvk, goc };
   lcsTable.forEach(p => {
     const s = tu > p.tu ? tu : p.tu, e = den < p.den ? den : p.den;
     if (s > e) return;
     const m = monthsBetween(s, e);
-    const monthly = hs * p.muc + num(c.khoanThangKhac);
+    const gross = hs * p.muc + num(c.khoanThangKhac);
+    const ded = c.baoHiem ? hsBH * p.muc * 0.105 : 0;
+    const monthly = gross - ded;
     const amount = Math.round(monthly * m);
-    rows.push({ tu: s, den: e, muc: p.muc, cancu: p.cancu, thang: m, monthly: Math.round(monthly), amount });
+    rows.push({ tu: s, den: e, muc: p.muc, cancu: p.cancu, thang: m, gross: Math.round(gross), ded: Math.round(ded), monthly: Math.round(monthly), amount });
     total += amount;
   });
   total += num(c.thuong);
-  return { rows, total, hs };
+  return { rows, total, hs, hsBH, tnvk, goc };
 }
 
 function incomePeriod(decl, prevDecl) {
@@ -748,6 +779,10 @@ function normalizeDecl(d) {
   out.thuNhap = Object.assign(newDecl().thuNhap, d.thuNhap || {});
   out.thuNhap.calc = Object.assign(emptyIncomeCalc(), out.thuNhap.calc || {});
   out.thuNhap.calcVoChong = Object.assign(emptyIncomeCalc(), out.thuNhap.calcVoChong || {});
+  [out.thuNhap.calc, out.thuNhap.calcVoChong].forEach(c => {
+    if (c && String(c.pctTNVK || '') === '' && num(c.heSoTNVK)) { const v = num(c.heSoTNVK), h = num(c.heSoLuong); c.pctTNVK = v > 1 ? String(v) : (h ? String(Math.round(v / h * 1000) / 10) : ''); c.heSoTNVK = ''; }
+  });
+  ['cachNhap', 'cachNhapVC'].forEach((k, i) => { if (!out.thuNhap[k]) { const c = i ? out.thuNhap.calcVoChong : out.thuNhap.calc; out.thuNhap[k] = c && num(c.heSoLuong) ? 'troly' : 'tay'; } });
   out.bienDong = Object.assign({ tang: [], giam: [] }, d.bienDong || {});
   out.thayDoi = Object.assign({ thongTinChung: '', taiSan: '' }, d.thayDoi || {});
   out.review = Object.assign({ status: 'nhap', comments: [] }, d.review || {});
@@ -2340,30 +2375,72 @@ function pageGroups(pg) {
 }
 function calcBlock(pfx, c, per) {
   const s = db.settings; const r = per && per.tu && per.den ? K.calcSalary(c, per.tu, per.den, s.lcs) : null;
-  return `<table class="t calc"><tr>
-    <td>${fld(pfx + '.heSoLuong', 'Hệ số lương', c.heSoLuong, { t: 'num' })}</td><td>${fld(pfx + '.heSoPCCV', 'Hệ số PC chức vụ', c.heSoPCCV, { t: 'num' })}</td><td>${fld(pfx + '.heSoTNVK', 'Hệ số thâm niên vượt khung', c.heSoTNVK, { t: 'num' })}</td></tr><tr>
-    <td>${fld(pfx + '.pctUuDai', '% PC ưu đãi nghề', c.pctUuDai, { t: 'num', ph: 'VD: 35, 50, 70' })}</td><td>${fld(pfx + '.pctThamNien', '% PC thâm niên nghề', c.pctThamNien, { t: 'num' })}</td><td>${fld(pfx + '.heSoKhuVuc', 'Hệ số PC khu vực', c.heSoKhuVuc, { t: 'num' })}</td></tr><tr>
-    <td>${fld(pfx + '.heSoKhac', 'Hệ số PC khác (theo LCS)', c.heSoKhac, { t: 'num' })}</td><td>${fld(pfx + '.khoanThangKhac', 'Khoản cố định khác/tháng (đồng)', c.khoanThangKhac, { t: 'money' })}</td><td>${fld(pfx + '.thuong', 'Thưởng, thu nhập tăng thêm cả kỳ (đồng)', c.thuong, { t: 'money' })}</td></tr></table>
-    ${r ? `<table class="t" style="margin-top:8px"><tr><th>Giai đoạn</th><th class="n">Lương cơ sở</th><th class="n">Số tháng</th><th class="n">Thu nhập/tháng</th><th class="n">Thành tiền</th></tr>
-    ${r.rows.map(x => `<tr><td>${K.fmtDate(x.tu)} – ${K.fmtDate(x.den)} <span class="mut small">(${esc(x.cancu)})</span></td><td class="n">${K.fmtMoney(x.muc)}</td><td class="n">${x.thang.toFixed(2)}</td><td class="n">${K.fmtMoney(x.monthly)}</td><td class="n">${K.fmtMoney(x.amount)}</td></tr>`).join('')}
-    <tr><td colspan="4"><b>Ước tính tổng (gồm thưởng)</b> <span class="mut small">— hệ số tổng ${r.hs.toFixed(3)}; chưa trừ BHXH, BHYT, thuế</span></td><td class="n"><b>${K.fmtMoney(r.total)}</b></td></tr></table>` : '<p class="mut small">Cần ngày bắt đầu và kết thúc kỳ để tính.</p>'}`;
+  const tnvk = K.num(c.heSoLuong) && K.num(c.pctTNVK) ? ` = hệ số ${(K.num(c.heSoLuong) * K.num(c.pctTNVK) / 100).toFixed(3)}` : '';
+  return `<div class="calcg">
+    <div class="cg"><div class="cg-h">Lương và phụ cấp tính theo hệ số</div><div class="grid g3">
+      ${fld(pfx + '.heSoLuong', 'Hệ số lương', c.heSoLuong, { t: 'num', ph: 'VD: 4,98' })}
+      ${fld(pfx + '.heSoPCCV', 'Hệ số phụ cấp chức vụ', c.heSoPCCV, { t: 'num', ph: 'VD: 0,45' })}
+      ${fld(pfx + '.pctTNVK', '% phụ cấp thâm niên vượt khung', c.pctTNVK, { t: 'num', ph: 'VD: 5', hint: 'Ghi số phần trăm (5, 6, 7…)' + tnvk })}
+    </div></div>
+    <div class="cg"><div class="cg-h">Phụ cấp tính bằng % trên (hệ số lương + PC chức vụ + PC vượt khung)</div><div class="grid g3">
+      ${fld(pfx + '.pctUuDai', '% phụ cấp ưu đãi nghề', c.pctUuDai, { t: 'num', ph: 'VD: 30, 35, 50, 70' })}
+      ${fld(pfx + '.pctThamNien', '% phụ cấp thâm niên nghề', c.pctThamNien, { t: 'num', ph: 'VD: 15' })}
+      ${fld(pfx + '.pctThuHut', '% phụ cấp thu hút', c.pctThuHut, { t: 'num', ph: 'VD: 70', hint: 'Vùng kinh tế – xã hội đặc biệt khó khăn, hải đảo (nếu có)' })}
+    </div></div>
+    <div class="cg"><div class="cg-h">Phụ cấp nhân thẳng với lương cơ sở và các khoản khác</div><div class="grid g3">
+      ${fld(pfx + '.heSoKhuVuc', 'Hệ số phụ cấp khu vực', c.heSoKhuVuc, { t: 'num', ph: 'VD: 0,5' })}
+      ${fld(pfx + '.heSoKhac', 'Hệ số PC trách nhiệm, kiêm nhiệm…', c.heSoKhac, { t: 'num', ph: 'VD: 0,2', hint: 'Cộng các hệ số: tổ trưởng, chủ nhiệm, trách nhiệm…' })}
+      ${fld(pfx + '.khoanThangKhac', 'Khoản cố định khác mỗi tháng (đồng)', c.khoanThangKhac, { t: 'money' })}
+      ${fld(pfx + '.thuong', 'Thưởng, thu nhập tăng thêm cả kỳ (đồng)', c.thuong, { t: 'money', hint: 'Thưởng theo NĐ 73/2024, thu nhập tăng thêm, tiền dạy thêm giờ…' })}
+    </div>
+    <label class="chk" style="margin-top:6px"><input type="checkbox" data-b="${pfx}.baoHiem" data-rerender ${c.baoHiem ? 'checked' : ''}><span>Trừ phần người lao động đóng BHXH, BHYT, BHTN (10,5%) — chọn nếu muốn ghi theo số <b>thực nhận</b></span></label></div>
+  </div>
+    ${r ? `<table class="t" style="margin-top:10px"><tr><th>Giai đoạn</th><th class="n">Lương cơ sở</th><th class="n">Số tháng</th><th class="n">Mỗi tháng${c.baoHiem ? ' (đã trừ BH)' : ''}</th><th class="n">Thành tiền</th></tr>
+    ${r.rows.map(x => `<tr><td>${K.fmtDate(x.tu)} – ${K.fmtDate(x.den)} <span class="mut small">(${esc(x.cancu)})</span></td><td class="n">${K.fmtMoney(x.muc)}</td><td class="n">${x.thang.toFixed(2).replace('.', ',')}</td><td class="n">${K.fmtMoney(x.monthly)}${x.ded ? `<div class="small mut">${K.fmtMoney(x.gross)} − ${K.fmtMoney(x.ded)}</div>` : ''}</td><td class="n">${K.fmtMoney(x.amount)}</td></tr>`).join('')}
+    ${K.num(c.thuong) ? `<tr><td colspan="4">Thưởng, thu nhập tăng thêm</td><td class="n">${K.fmtMoney(K.num(c.thuong))}</td></tr>` : ''}
+    <tr class="tot"><td colspan="4"><b>Tổng thu nhập từ lương, phụ cấp trong kỳ</b><div class="small mut">Tổng hệ số hưởng: ${r.hs.toFixed(3).replace('.', ',')}${c.baoHiem ? ` · hệ số đóng bảo hiểm: ${r.hsBH.toFixed(3).replace('.', ',')}` : ' · chưa trừ bảo hiểm, thuế'}</div></td><td class="n"><b>${K.fmtMoney(r.total)}</b></td></tr></table>`
+    : `<div class="note warn" style="margin-top:10px">${ic('alert')}<span>Chưa tính được: cần có kỳ tính thu nhập (ngày kê khai lần trước và ngày kê khai lần này ở trang "Kỳ kê khai").</span></div>`}`;
+}
+function salarySync(d, per) {
+  // Ở chế độ "dùng trợ lý", ô lương trong bản kê khai luôn lấy theo kết quả tính
+  let changed = false;
+  [['cachNhap', 'calc', 'ban'], ['cachNhapVC', 'calcVoChong', 'voChong']].forEach(([m, c, who]) => {
+    if (d.thuNhap[m] !== 'troly' || !per || !per.tu || !per.den) return;
+    const r = K.calcSalary(d.thuNhap[c], per.tu, per.den, db.settings.lcs);
+    const v = r.total > 0 ? String(r.total) : '';
+    if (v && d.thuNhap[who].luong !== v) { d.thuNhap[who].luong = v; changed = true; }
+  });
+  return changed;
+}
+function incomeChooser(d, mode, key, calcKey, who, per, title) {
+  const t = d.thuNhap; const val = t[who].luong;
+  return `<div class="card inc"><h3 style="margin-bottom:4px">${title}</h3>
+    <p class="desc" style="margin-bottom:10px">Chọn một trong hai cách nhập thu nhập từ lương, phụ cấp, trợ cấp trong kỳ:</p>
+    <div class="incsw" role="radiogroup">
+      <label class="${mode === 'tay' ? 'on' : ''}"><input type="radio" name="${key}" value="tay" data-b="thuNhap.${key}" data-rerender ${mode === 'tay' ? 'checked' : ''}><b>${ic('paste')}Tự nhập tổng thu nhập</b><span>Lấy số tổng từ bảng lương, sao kê tài khoản lương hoặc xác nhận của kế toán đơn vị — cách chính xác nhất.</span></label>
+      <label class="${mode === 'troly' ? 'on' : ''}"><input type="radio" name="${key}" value="troly" data-b="thuNhap.${key}" data-rerender ${mode === 'troly' ? 'checked' : ''}><b>${ic('refresh')}Dùng trợ lý tính từ hệ số lương</b><span>Nhập hệ số, phần trăm phụ cấp; ứng dụng tự áp lương cơ sở từng giai đoạn và tính số tháng trong kỳ.</span></label>
+    </div>
+    ${mode === 'tay' ? `<div class="grid" style="margin-top:14px">${fld(`thuNhap.${who}.luong`, 'Tổng thu nhập từ lương, phụ cấp, trợ cấp trong kỳ (đồng)', val, { t: 'money', full: true, hint: 'Cộng toàn bộ tiền lương, phụ cấp, trợ cấp, thưởng đã nhận từ ngày kế tiếp sau lần kê khai trước đến ngày kê khai lần này.' })}</div>`
+    : `<div style="margin-top:14px">${calcBlock(`thuNhap.${calcKey}`, t[calcKey], per)}</div>
+       <div class="incres">${ic('check')}<span>Số ghi vào bản kê khai: <b>${val ? K.fmtVND(K.num(val)) : 'chưa có'}</b><small>Muốn sửa số này, chuyển sang "Tự nhập tổng thu nhập" — số đang có được giữ nguyên để sửa tiếp.</small></span></div>`}
+  </div>`;
 }
 function pageThuNhap(d) {
   if (d.phuongThuc === 'lan_dau') return `<h1>10. Tổng thu nhập giữa hai lần kê khai</h1><div class="note info">Kê khai lần đầu không phải kê khai tổng thu nhập (chú thích 1 của mẫu).</div>${nextPrev()}`;
-  const per = K.incomePeriod(d, curPrev()); const inc = K.incomeTotals(d); const t = d.thuNhap;
+  const per = K.incomePeriod(d, curPrev()); const t = d.thuNhap;
+  if (!t.cachNhap) t.cachNhap = K.num(t.calc.heSoLuong) ? 'troly' : 'tay';
+  if (!t.cachNhapVC) t.cachNhapVC = K.num(t.calcVoChong.heSoLuong) ? 'troly' : 'tay';
+  if (salarySync(d, per)) touch();
+  const inc = K.incomeTotals(d);
   return `<h1>10. Tổng thu nhập giữa hai lần kê khai</h1>
   <div class="note ${per && per.tu ? 'ok' : 'warn'}">${per && per.tu ? `Kỳ tính thu nhập: <b>từ ${K.fmtDate(per.tu)} đến ${K.fmtDate(per.den) || '(chưa có ngày hoàn thành kê khai)'}</b> — tính từ ngày kế tiếp sau ngày kê khai lần trước đến ngày kê khai lần này (chú thích 33).` : 'Chưa xác định được kỳ tính thu nhập — vào trang "Kỳ kê khai" ghi ngày kê khai lần liền trước và ngày hoàn thành kê khai lần này.'}</div>
-  <div class="card"><div class="card-h"><h3>Trợ lý tính thu nhập từ lương — người kê khai</h3><button class="btn sm ok" data-act="fillSalary" data-who="ban">Điền kết quả vào ô lương ↓</button></div>
-  <p class="desc">Tự áp lương cơ sở theo từng giai đoạn (sửa bảng trong Cài đặt). Công thức: [(HS lương + PCCV + TNVK) × (1 + %ưu đãi + %thâm niên) + PC khu vực + PC khác] × lương cơ sở + khoản cố định khác. Đây là số ước tính — hãy đối chiếu với bảng lương/sao kê thực nhận.</p>
-  ${calcBlock('thuNhap.calc', t.calc, per)}</div>
-  <div class="card"><h3 style="margin-bottom:10px">Thu nhập của người kê khai</h3><div class="grid">
-    ${fld('thuNhap.ban.luong', 'Thu nhập từ lương, phụ cấp, trợ cấp (đồng)', t.ban.luong, { t: 'money' })}
+  ${incomeChooser(d, t.cachNhap, 'cachNhap', 'calc', 'ban', per, 'Thu nhập từ lương, phụ cấp của người kê khai')}
+  <div class="card"><h3 style="margin-bottom:10px">Thu nhập khác của người kê khai</h3><div class="grid">
     ${fld('thuNhap.ban.khac', 'Thu nhập từ kinh doanh hoặc nguồn khác (đồng)', t.ban.khac, { t: 'money', hint: 'Đầu tư, chuyển nhượng BĐS/chứng khoán, cho thuê, được cho/tặng/thừa kế, thù lao, bán tài sản...' })}
     ${fld('thuNhap.ban.khacGhiChu', 'Diễn giải nguồn khác', t.ban.khacGhiChu, { full: true })}
   </div></div>
-  ${d.coVoChong ? `<div class="card"><div class="card-h"><h3>Thu nhập của vợ/chồng</h3><button class="btn sm ok" data-act="fillSalary" data-who="voChong">Điền từ trợ lý ↓</button></div>
-    <details><summary class="small" style="cursor:pointer;margin-bottom:8px">Trợ lý tính lương cho vợ/chồng (nếu hưởng lương theo hệ số)</summary>${calcBlock('thuNhap.calcVoChong', t.calcVoChong, per)}</details>
-    <div class="grid">${fld('thuNhap.voChong.luong', 'Thu nhập từ lương, phụ cấp, trợ cấp, tiền công (đồng)', t.voChong.luong, { t: 'money' })}${fld('thuNhap.voChong.khac', 'Thu nhập từ kinh doanh hoặc nguồn khác (đồng)', t.voChong.khac, { t: 'money' })}${fld('thuNhap.voChong.khacGhiChu', 'Diễn giải', t.voChong.khacGhiChu, { full: true })}</div></div>` : ''}
+  ${d.coVoChong ? `${incomeChooser(d, t.cachNhapVC, 'cachNhapVC', 'calcVoChong', 'voChong', per, 'Thu nhập từ lương, tiền công của vợ/chồng')}
+    <div class="card"><h3 style="margin-bottom:10px">Thu nhập khác của vợ/chồng</h3><div class="grid">${fld('thuNhap.voChong.khac', 'Thu nhập từ kinh doanh hoặc nguồn khác (đồng)', t.voChong.khac, { t: 'money' })}${fld('thuNhap.voChong.khacGhiChu', 'Diễn giải', t.voChong.khacGhiChu, { full: true })}</div></div>` : ''}
   <div class="card"><div class="grid">
     ${fld('thuNhap.con', 'Thu nhập của con chưa thành niên (đồng)', t.con, { t: 'money' })}${fld('thuNhap.conGhiChu', 'Diễn giải', t.conGhiChu)}
     ${fld('thuNhap.chung', 'Các khoản thu nhập chung không tách riêng được (đồng)', t.chung, { t: 'money' })}${fld('thuNhap.chungGhiChu', 'Diễn giải', t.chungGhiChu)}
@@ -2545,6 +2622,7 @@ function onInput(e) {
     v = n ? String(n) : '';
   }
   setPath(d, el.dataset.b, v);
+  if (/^thuNhap\.calc/.test(el.dataset.b)) salarySync(d, K.incomePeriod(d, curPrev()));
   if (el.dataset.fx !== undefined) { const box = el.closest('.full'); const path = el.dataset.b.replace(/\.giaTri_(fx|rate)$/, ''); const it = getPath(d, path); const g = K.GROUP[path.split('.')[1]]; const o = box && box.querySelector('[data-fxout]'); if (o) o.textContent = 'Quy đổi: ' + K.fmtVND(K.itemValue(g, it)); }
   if (el.dataset.b === 'nguoi.hoTen') { const h = curHoSo(); if (h && (h.label === 'Hồ sơ mới' || h.autoLabel)) { h.label = v || 'Hồ sơ mới'; h.autoLabel = true; const o = $('#selHS option:checked'); if (o) o.textContent = h.label; } }
   touch();

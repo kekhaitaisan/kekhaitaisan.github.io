@@ -1,6 +1,6 @@
 {
-  "version": "1.4.0",
+  "version": "1.4.1",
   "build": "2026-12-03",
-  "notes": "Nộp bản kê khai trực tuyến (mã hoá đầu cuối, đính kèm file ký số); đầu mối tạo điểm thu nhận trên Google Drive của đơn vị.",
+  "notes": "Sửa trợ lý tính thu nhập (phụ cấp vượt khung tính theo %, thêm phụ cấp thu hút, tuỳ chọn trừ bảo hiểm); chọn rõ tự nhập hoặc dùng trợ lý.",
   "download": "https://kekhaitaisan.github.io/KeKhaiTSTN.html"
 }
