@@ -1,6 +1,6 @@
 {
-  "version": "1.4.2",
-  "build": "2026-12-03",
-  "notes": "Trợ lý tính thu nhập: thêm phụ cấp đặc biệt (%).",
+  "version": "1.4.3",
+  "build": "2026-12-04",
+  "notes": "Nhập bản cũ và tạo kỳ mới: cho chọn Kê khai lần đầu; sửa được phương thức của bản cũ.",
   "download": "https://kekhaitaisan.github.io/KeKhaiTSTN.html"
 }

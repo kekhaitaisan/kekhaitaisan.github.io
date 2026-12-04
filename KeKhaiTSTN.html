@@ -412,8 +412,8 @@ tr.tot td{background:#F3F8F5}
 
 const APP = {
   name: 'Kê khai TSTN',
-  version: '1.4.2',
-  build: '2026-12-03',
+  version: '1.4.3',
+  build: '2026-12-04',
   author: 'Lê Quang Trọng',
   place: 'đảo Phú Quý',
   phone: '0909084181',
@@ -2701,12 +2701,13 @@ async function newHoSoFlow(isHo) {
 async function newKyFlow() {
   const h = curHoSo(); const d = curDecl();
   const r = await modal('Tạo kỳ kê khai mới', `<p class="small">Kỳ mới được tạo <b>từ dữ liệu kỳ đang mở</b> (${esc(K.PHUONG_THUC_TEN[d.phuongThuc])} ${d.nam}): giữ nguyên thông tin chung và tài sản để bạn chỉ cần cập nhật phần thay đổi; thu nhập và Mục III được làm mới; ứng dụng tự so sánh để gợi ý biến động.</p>
-    <div class="grid"><label class="f">Phương thức<select id="pt">${Object.entries(K.PHUONG_THUC_TEN).filter(([k]) => k !== 'lan_dau').map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+    <div class="grid"><label class="f">Phương thức<select id="pt">${Object.entries(K.PHUONG_THUC_TEN).map(([k, v]) => `<option value="${k}" ${k === 'hang_nam' ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
     <label class="f">Năm<input type="text" id="nam" value="${Number(d.nam) < new Date().getFullYear() ? new Date().getFullYear() : Number(d.nam) + 1}"></label>
     <label class="f full">Ngày chốt thông tin<input type="date" id="nc"></label></div>`,
     [{ label: 'Huỷ', value: null }, { label: 'Tạo kỳ mới', cls: 'pri', onClick: m => ({ pt: $('#pt', m).value, nam: $('#nam', m).value, nc: $('#nc', m).value }) }], 'sm');
   if (!r) return;
   const nd = K.rollForward(d, { phuongThuc: r.pt, nam: Number(r.nam) || (r.nc ? Number(r.nc.slice(0, 4)) : new Date().getFullYear()), ngayChot: r.nc });
+  if (r.pt === 'lan_dau') nd.ngayKeKhaiTruoc = '';
   h.decls.push(nd); db.cur.declId = nd.id; ui.page = 'ky'; await persist(); render(); toast('Đã tạo kỳ mới từ dữ liệu kỳ trước');
 }
 async function hsMenu() {
@@ -2811,18 +2812,21 @@ async function reviewImport(res, srcName) {
     <table class="t"><tr><th style="width:42%">Nội dung</th><th>Đã nhận diện</th></tr>${report.nhan.map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('')}</table>
     ${report.canhBao.length ? `<div class="note warn" style="margin-top:14px">${report.canhBao.map(x => '• ' + esc(x)).join('<br>')}</div>` : ''}
     ${report.boQua.length ? `<details style="margin-top:6px"><summary>${report.boQua.length} dòng chưa nhận diện được (xem để tự bổ sung)</summary><ul class="small mut">${report.boQua.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
-    <div class="card" style="margin:16px 0 0;background:#FAFBFC"><label class="chk"><input type="checkbox" id="mkNew" checked> Tạo luôn kỳ kê khai mới từ dữ liệu này</label>
-      <div class="grid" style="margin-top:10px"><label class="f">Phương thức kỳ mới<select id="ptNew">${Object.entries(K.PHUONG_THUC_TEN).filter(([k]) => k !== 'lan_dau').map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label><label class="f">Năm<input type="text" id="namNew" value="${y}"></label></div>
-      <p class="small mut" style="margin:8px 0 0">Bản cũ được lưu làm <b>kỳ liền trước</b> để ứng dụng tính kỳ thu nhập và gợi ý biến động. Hãy mở từng mục kiểm tra lại — nhận diện tự động có thể sót hoặc sai.</p></div>`,
-    [{ label: 'Huỷ', value: null }, { label: 'Tạo hồ sơ từ bản này', cls: 'pri', onClick: m => ({ mk: $('#mkNew', m).checked, pt: $('#ptNew', m).value, nam: Number($('#namNew', m).value) || y }) }]);
+    <div class="card" style="margin:16px 0 0;background:#FAFBFC">
+      <div class="grid"><label class="f">Bản cũ này là<select id="ptOld">${Object.entries(K.PHUONG_THUC_TEN).map(([k, v]) => `<option value="${k}" ${k === decl.phuongThuc ? 'selected' : ''}>${v}</option>`).join('')}</select><span class="h">Sửa lại nếu ứng dụng nhận diện sai phương thức của bản cũ</span></label><label class="f">Năm của bản cũ<input type="text" id="namOld" value="${decl.nam || ''}"></label></div>
+      <label class="chk" style="margin-top:12px"><input type="checkbox" id="mkNew" checked> Tạo luôn kỳ kê khai mới từ dữ liệu này</label>
+      <div class="grid" style="margin-top:10px"><label class="f">Phương thức kỳ mới<select id="ptNew">${Object.entries(K.PHUONG_THUC_TEN).map(([k, v]) => `<option value="${k}" ${k === 'hang_nam' ? 'selected' : ''}>${v}</option>`).join('')}</select><span class="h">Chọn "Kê khai lần đầu" nếu bạn mới được tuyển dụng, bổ nhiệm vào vị trí phải kê khai và chỉ dùng bản cũ để lấy sẵn thông tin.</span></label><label class="f">Năm<input type="text" id="namNew" value="${y}"></label></div>
+      <p class="small mut" id="impNote" style="margin:8px 0 0">Bản cũ được lưu làm <b>kỳ liền trước</b> để ứng dụng tính kỳ thu nhập và gợi ý biến động. Hãy mở từng mục kiểm tra lại — nhận diện tự động có thể sót hoặc sai.</p></div>`,
+    [{ label: 'Huỷ', value: null }, { label: 'Tạo hồ sơ từ bản này', cls: 'pri', onClick: m => ({ mk: $('#mkNew', m).checked, pt: $('#ptNew', m).value, nam: Number($('#namNew', m).value) || y, ptOld: $('#ptOld', m).value, namOld: Number($('#namOld', m).value) || decl.nam }) }]);
   if (!r) return;
+  decl.phuongThuc = r.ptOld; if (r.namOld) decl.nam = r.namOld;
   const old = K.normalizeDecl(decl); old.imported = decl.imported;
   const exist = db.hoso.find(h => decl.nguoi.soDinhDanh && h.decls.some(x => x.nguoi.soDinhDanh === decl.nguoi.soDinhDanh));
   let h = exist;
   if (exist && !await confirmBox('Đã có hồ sơ của người này', `Hồ sơ "${esc(exist.label)}" có cùng số định danh. Thêm bản nhập vào hồ sơ đó?`, 'Thêm vào hồ sơ đó')) h = null;
   if (!h) { h = K.newHoSo(decl.nguoi.hoTen || 'Hồ sơ nhập từ bản cũ'); db.hoso.push(h); }
   h.decls.push(old); db.cur = { hosoId: h.id, declId: old.id };
-  if (r.mk) { const nd = K.rollForward(old, { phuongThuc: r.pt, nam: r.nam }); h.decls.push(nd); db.cur.declId = nd.id; }
+  if (r.mk) { const nd = K.rollForward(old, { phuongThuc: r.pt, nam: r.nam }); if (r.pt === 'lan_dau') nd.ngayKeKhaiTruoc = ''; h.decls.push(nd); db.cur.declId = nd.id; }
   ui.mode = 'kekhai'; ui.page = 'ky'; await persist(); renderShell();
   toast(r.mk ? 'Đã tạo hồ sơ và kỳ kê khai ' + r.nam + ' — kiểm tra lại từng mục' : 'Đã nhập bản kê khai cũ');
 }
